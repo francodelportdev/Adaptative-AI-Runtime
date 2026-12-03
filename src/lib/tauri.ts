@@ -1,7 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { HardwareInfo } from "../features/hardware/types";
 
 // Register each Rust command here as `name: { args; result }`
-export interface Commands {}
+export interface Commands {
+  get_hardware_info: { args: undefined; result: HardwareInfo };
+}
 
 type CommandName = keyof Commands & string;
 type CommandDef = { args: Record<string, unknown> | undefined; result: unknown };
@@ -12,4 +15,15 @@ export function invokeCommand<K extends CommandName>(
   ...args: Def<K>["args"] extends undefined ? [] : [Def<K>["args"]]
 ): Promise<Def<K>["result"]> {
   return invoke<Def<K>["result"]>(command, args[0]);
+}
+
+// Tauri rejects with whatever the command serialized as its error
+export function getErrorMessage(error: unknown): string | null {
+  if (typeof error === "string") return error;
+  if (error instanceof Error) return error.message;
+  if (typeof error === "object" && error !== null && "message" in error) {
+    const { message } = error;
+    if (typeof message === "string") return message;
+  }
+  return null;
 }
