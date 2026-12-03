@@ -1,8 +1,19 @@
+import { useState } from "react";
+import { Sidebar } from "./components/Sidebar";
+import { PlaceholderPage } from "./pages/PlaceholderPage";
+import { SettingsPage } from "./pages/SettingsPage";
+import type { PageId } from "./pages/types";
+
 function App() {
+  const [activePage, setActivePage] = useState<PageId>("dashboard");
+
   return (
-    <main className="flex min-h-screen items-center justify-center bg-neutral-950 text-neutral-100">
-      <h1 className="text-3xl font-semibold">AdaptativeAIRuntime</h1>
-    </main>
+    <div className="flex h-screen bg-neutral-950 text-neutral-100">
+      <Sidebar activePage={activePage} onNavigate={setActivePage} />
+      <main className="flex-1 overflow-y-auto px-10 py-8">
+        {activePage === "settings" ? <SettingsPage /> : <PlaceholderPage page={activePage} />}
+      </main>
+    </div>
   );
 }
 

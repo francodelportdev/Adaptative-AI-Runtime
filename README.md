@@ -1,7 +1,20 @@
-# Tauri + React + Typescript
+# Adaptive AI Runtime
 
-This template should help get you started developing with Tauri, React and Typescript in Vite.
+Open-source desktop app that runs AI models locally and adapts them to your hardware.
 
-## Recommended IDE Setup
+Built with Tauri 2 (Rust), React, TypeScript and Tailwind CSS.
 
-- [VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+## Development
+
+```sh
+bun install
+bun run tauri dev
+```
+
+## Build
+
+```sh
+bun run tauri build
+```
+
+See [CLAUDE.md](CLAUDE.md) for project conventions and branching strategy.
