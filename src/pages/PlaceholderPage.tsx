@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { PageHeader } from "../components/PageHeader";
 
 interface PlaceholderPageProps {
-  page: "dashboard" | "models" | "hardware";
+  page: "dashboard" | "models";
 }
 
 export function PlaceholderPage({ page }: PlaceholderPageProps) {
