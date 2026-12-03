@@ -1,0 +1,35 @@
+{
+  "app": {
+    "name": "Adaptive AI Runtime"
+  },
+  "nav": {
+    "label": "Navegación principal",
+    "dashboard": "Panel",
+    "models": "Modelos",
+    "hardware": "Hardware",
+    "settings": "Ajustes"
+  },
+  "pages": {
+    "dashboard": {
+      "description": "Resumen de tu runtime de IA local."
+    },
+    "models": {
+      "description": "Gestiona los modelos disponibles en este dispositivo."
+    },
+    "hardware": {
+      "description": "Consulta el hardware detectado en este dispositivo."
+    },
+    "comingSoon": "Próximamente."
+  },
+  "settings": {
+    "description": "Configura la aplicación.",
+    "language": {
+      "label": "Idioma",
+      "hint": "Elige el idioma de la interfaz."
+    }
+  },
+  "languages": {
+    "en": "English",
+    "es": "Español"
+  }
+}
