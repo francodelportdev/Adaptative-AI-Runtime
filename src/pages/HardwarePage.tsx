@@ -22,7 +22,7 @@ export function HardwarePage() {
           type="button"
           onClick={refresh}
           disabled={loading}
-          className="rounded-md border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-sm text-neutral-200 transition-colors hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-50"
+          className="shrink-0 rounded-md border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-sm text-neutral-200 transition-colors hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {loading && data ? t("hardware.refreshing") : t("hardware.refresh")}
         </button>

@@ -7,7 +7,7 @@ interface CardProps {
 
 export function Card({ title, children }: CardProps) {
   return (
-    <section className="rounded-lg border border-neutral-800 bg-neutral-900/50 p-5">
+    <section className="min-w-0 rounded-lg border border-neutral-800 bg-neutral-900/50 p-5">
       <h2 className="mb-4 text-xs font-semibold uppercase tracking-wider text-neutral-400">
         {title}
       </h2>

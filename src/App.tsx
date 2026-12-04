@@ -11,7 +11,7 @@ function App() {
   return (
     <div className="flex h-screen bg-neutral-950 text-neutral-100">
       <Sidebar activePage={activePage} onNavigate={setActivePage} />
-      <main className="flex-1 overflow-y-auto px-10 py-8">
+      <main className="min-w-0 flex-1 overflow-y-auto px-10 py-8">
         <ActivePage page={activePage} />
       </main>
     </div>
