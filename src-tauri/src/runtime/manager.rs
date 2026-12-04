@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Runtime};
 use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
 use tokio::process::{Child, Command};
 use tokio::sync::{Mutex, Notify};
@@ -110,9 +110,9 @@ impl RuntimeManager {
         }
     }
 
-    pub async fn start(
+    pub async fn start<R: Runtime>(
         &self,
-        app: &AppHandle,
+        app: &AppHandle<R>,
         backend: &Path,
         model: &Path,
         config: LaunchConfig,
@@ -170,7 +170,7 @@ impl RuntimeManager {
         Ok(status)
     }
 
-    pub async fn stop(&self, app: &AppHandle) -> RuntimeStatus {
+    pub async fn stop<R: Runtime>(&self, app: &AppHandle<R>) -> RuntimeStatus {
         self.cancel_generation();
         let child = {
             let mut inner = self.inner.lock().await;
@@ -211,9 +211,9 @@ impl RuntimeManager {
         }
     }
 
-    fn spawn_log_reader<R>(&self, app: &AppHandle, stream: R, kind: LogStream)
+    fn spawn_log_reader<R: Runtime, S>(&self, app: &AppHandle<R>, stream: S, kind: LogStream)
     where
-        R: AsyncRead + Unpin + Send + 'static,
+        S: AsyncRead + Unpin + Send + 'static,
     {
         let logs = Arc::clone(&self.logs);
         let app = app.clone();
@@ -228,7 +228,13 @@ impl RuntimeManager {
         });
     }
 
-    async fn supervise(&self, app: &AppHandle, session: u64, port: u16, health_timeout: Duration) {
+    async fn supervise<R: Runtime>(
+        &self,
+        app: &AppHandle<R>,
+        session: u64,
+        port: u16,
+        health_timeout: Duration,
+    ) {
         let started = Instant::now();
         let health_url = format!("http://{LOCALHOST}:{port}/health");
 
@@ -298,7 +304,7 @@ impl RuntimeManager {
         }
     }
 
-    async fn fail(&self, app: &AppHandle, session: u64, error: &RuntimeError) {
+    async fn fail<R: Runtime>(&self, app: &AppHandle<R>, session: u64, error: &RuntimeError) {
         let mut inner = self.inner.lock().await;
         if inner.session != session {
             return;
@@ -316,7 +322,7 @@ async fn kill(mut child: Child) {
     let _ = tokio::time::timeout(STOP_TIMEOUT, child.wait()).await;
 }
 
-fn emit_state(app: &AppHandle, status: &RuntimeStatus) {
+fn emit_state<R: Runtime>(app: &AppHandle<R>, status: &RuntimeStatus) {
     let _ = app.emit(STATE_EVENT, status);
 }
 
