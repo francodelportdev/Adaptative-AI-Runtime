@@ -1,0 +1,66 @@
+mod error;
+mod gguf;
+mod info;
+
+use std::fs::File;
+use std::path::PathBuf;
+
+use serde::Serialize;
+
+pub use error::ModelError;
+pub use info::{ModelInfo, estimate_kv_cache_bytes};
+
+pub fn analyze(path: PathBuf) -> Result<ModelInfo, ModelError> {
+    let file = File::open(&path)?;
+    let file_size = file.metadata()?.len();
+    let header = gguf::read_header(file)?;
+    Ok(ModelInfo::from_header(
+        &header,
+        path.to_string_lossy().into_owned(),
+        file_size,
+    ))
+}
+
+const DEFAULT_ESTIMATE_CONTEXT: u64 = 4096;
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelAnalysis {
+    pub info: ModelInfo,
+    pub kv_cache: Vec<KvCacheEstimate>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KvCacheEstimate {
+    pub context_size: u64,
+    pub bytes: Option<u64>,
+}
+
+impl ModelAnalysis {
+    fn new(info: ModelInfo) -> Self {
+        let mut sizes = vec![];
+        if let Some(native) = info.context_length {
+            sizes.push(native);
+        }
+        if !sizes.contains(&DEFAULT_ESTIMATE_CONTEXT) {
+            sizes.push(DEFAULT_ESTIMATE_CONTEXT);
+        }
+        let kv_cache = sizes
+            .into_iter()
+            .map(|context_size| KvCacheEstimate {
+                context_size,
+                bytes: estimate_kv_cache_bytes(&info, context_size),
+            })
+            .collect();
+        Self { info, kv_cache }
+    }
+}
+
+#[tauri::command]
+pub async fn analyze_model(path: String) -> Result<ModelAnalysis, ModelError> {
+    tauri::async_runtime::spawn_blocking(move || analyze(PathBuf::from(path)))
+        .await
+        .map_err(|e| ModelError::Task(e.to_string()))?
+        .map(ModelAnalysis::new)
+}
