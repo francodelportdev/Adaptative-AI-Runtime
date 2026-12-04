@@ -100,7 +100,10 @@
         "hdd": "HDD",
         "unknown": "Unknown"
       },
-      "mountPoints": "Mount points"
+      "mountPoints": "Mount points",
+      "freeOf": "{{free}} free of {{total}}",
+      "encryptedVolume": "Encrypted volume ({{device}})",
+      "mappedVolume": "Mapped volume ({{device}})"
     }
   }
 }

@@ -11,6 +11,14 @@ export function StorageCard({ disks, error }: { disks: DiskInfo[]; error?: strin
   const { t } = useTranslation();
   const format = useFormatters();
 
+  const deviceLabel = (disk: DiskInfo) => {
+    const backing = disk.mapper?.backingDevices.join(", ");
+    if (!disk.mapper || !backing) return format.text(disk.device);
+    return disk.mapper.encrypted
+      ? t("hardware.storage.encryptedVolume", { device: backing })
+      : t("hardware.storage.mappedVolume", { device: backing });
+  };
+
   return (
     <Card title={t("hardware.sections.storage")}>
       {error !== undefined && <SectionErrorMessage message={error} />}
@@ -20,7 +28,9 @@ export function StorageCard({ disks, error }: { disks: DiskInfo[]; error?: strin
       <div className="flex flex-col divide-y divide-neutral-800">
         {disks.map((disk) => (
           <div key={`${disk.device}:${disk.mountPoints.join(",")}`} className="py-3 first:pt-0 last:pb-0">
-            <p className="truncate font-mono text-sm text-neutral-100">{format.text(disk.device)}</p>
+            <p className="truncate font-mono text-sm text-neutral-100" title={disk.device}>
+              {deviceLabel(disk)}
+            </p>
             <div className="mt-1.5 mb-3 flex flex-wrap items-center gap-1.5">
               <span className="sr-only">{t("hardware.storage.mountPoints")}</span>
               {disk.mountPoints.map((mountPoint) => (
@@ -30,7 +40,10 @@ export function StorageCard({ disks, error }: { disks: DiskInfo[]; error?: strin
             <UsageBar
               used={disk.totalBytes - disk.freeBytes}
               total={disk.totalBytes}
-              label={`${format.bytes(disk.freeBytes)} / ${format.bytes(disk.totalBytes)}`}
+              label={t("hardware.storage.freeOf", {
+                free: format.bytes(disk.freeBytes),
+                total: format.bytes(disk.totalBytes),
+              })}
             />
             <div className="mt-3">
               <InfoList

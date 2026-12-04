@@ -46,6 +46,12 @@ export interface DiskInfo {
   kind: DiskType;
   removable: boolean;
   mountPoints: string[];
+  mapper: MapperInfo | null;
+}
+
+export interface MapperInfo {
+  encrypted: boolean;
+  backingDevices: string[];
 }
 
 export type HardwareSection = "cpu" | "memory" | "gpu" | "storage";
