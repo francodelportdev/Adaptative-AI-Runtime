@@ -16,9 +16,6 @@
     "models": {
       "description": "Gestiona los modelos disponibles en este dispositivo."
     },
-    "hardware": {
-      "description": "Consulta el hardware detectado en este dispositivo."
-    },
     "comingSoon": "Próximamente."
   },
   "settings": {
@@ -31,5 +28,82 @@
   "languages": {
     "en": "English",
     "es": "Español"
+  },
+  "hardware": {
+    "description": "Consulta el hardware detectado en este dispositivo.",
+    "refresh": "Actualizar",
+    "refreshing": "Actualizando…",
+    "loading": "Detectando hardware…",
+    "loadError": "No se pudo leer la información del hardware.",
+    "sectionError": "No se pudo leer esta sección: {{message}}",
+    "unknown": "Desconocido",
+    "yes": "Sí",
+    "no": "No",
+    "sections": {
+      "cpu": "CPU",
+      "memory": "Memoria",
+      "gpu": "GPU",
+      "storage": "Almacenamiento"
+    },
+    "cpu": {
+      "model": "Modelo",
+      "vendor": "Fabricante",
+      "architecture": "Arquitectura",
+      "physicalCores": "Núcleos físicos",
+      "logicalCores": "Núcleos lógicos",
+      "baseFrequency": "Frecuencia base",
+      "frequencyValue": "{{value}} MHz",
+      "simd": "Soporte SIMD",
+      "noSimd": "No se detectó ninguno"
+    },
+    "memory": {
+      "total": "RAM total",
+      "available": "RAM disponible",
+      "usage": "{{percent}} en uso",
+      "diskSwap": "Swap en disco",
+      "zramSwap": "Swap zram",
+      "swapValue": "{{free}} libres de {{total}}",
+      "noSwap": "Ninguno"
+    },
+    "gpu": {
+      "none": "No se detectaron GPUs.",
+      "vendor": "Fabricante",
+      "memoryType": "Tipo de memoria",
+      "vramTotal": "VRAM total",
+      "vramAvailable": "VRAM disponible",
+      "source": "Origen",
+      "vendors": {
+        "nvidia": "NVIDIA",
+        "amd": "AMD",
+        "intel": "Intel",
+        "other": "Otro"
+      },
+      "memoryTypes": {
+        "dedicated": "Dedicada",
+        "shared": "Compartida con la RAM del sistema",
+        "unknown": "Desconocido"
+      },
+      "sources": {
+        "nvml": "Driver de NVIDIA (NVML)",
+        "sysfs": "sysfs de Linux"
+      }
+    },
+    "storage": {
+      "none": "No se detectaron discos.",
+      "fileSystem": "Sistema de archivos",
+      "total": "Total",
+      "free": "Libre",
+      "type": "Tipo",
+      "removable": "Extraíble",
+      "types": {
+        "ssd": "SSD",
+        "hdd": "HDD",
+        "unknown": "Desconocido"
+      },
+      "mountPoints": "Puntos de montaje",
+      "freeOf": "{{free}} libres de {{total}}",
+      "encryptedVolume": "Volumen cifrado ({{device}})",
+      "mappedVolume": "Volumen mapeado ({{device}})"
+    }
   }
 }

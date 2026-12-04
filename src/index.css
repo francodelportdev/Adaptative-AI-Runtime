@@ -5,3 +5,15 @@
   font-family: Inter, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
+
+/* Pin the shell to the viewport; percentage and vh heights went stale in WebKitGTK */
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+
+#root {
+  position: fixed;
+  inset: 0;
+}

@@ -16,9 +16,6 @@
     "models": {
       "description": "Manage the models available on this device."
     },
-    "hardware": {
-      "description": "Inspect the hardware detected on this device."
-    },
     "comingSoon": "Coming soon."
   },
   "settings": {
@@ -31,5 +28,82 @@
   "languages": {
     "en": "English",
     "es": "Español"
+  },
+  "hardware": {
+    "description": "Inspect the hardware detected on this device.",
+    "refresh": "Refresh",
+    "refreshing": "Refreshing…",
+    "loading": "Detecting hardware…",
+    "loadError": "Could not read hardware information.",
+    "sectionError": "Could not read this section: {{message}}",
+    "unknown": "Unknown",
+    "yes": "Yes",
+    "no": "No",
+    "sections": {
+      "cpu": "CPU",
+      "memory": "Memory",
+      "gpu": "GPU",
+      "storage": "Storage"
+    },
+    "cpu": {
+      "model": "Model",
+      "vendor": "Vendor",
+      "architecture": "Architecture",
+      "physicalCores": "Physical cores",
+      "logicalCores": "Logical cores",
+      "baseFrequency": "Base frequency",
+      "frequencyValue": "{{value}} MHz",
+      "simd": "SIMD support",
+      "noSimd": "None detected"
+    },
+    "memory": {
+      "total": "Total RAM",
+      "available": "Available RAM",
+      "usage": "{{percent}} in use",
+      "diskSwap": "Disk swap",
+      "zramSwap": "zram swap",
+      "swapValue": "{{free}} free of {{total}}",
+      "noSwap": "None"
+    },
+    "gpu": {
+      "none": "No GPUs detected.",
+      "vendor": "Vendor",
+      "memoryType": "Memory type",
+      "vramTotal": "Total VRAM",
+      "vramAvailable": "Available VRAM",
+      "source": "Source",
+      "vendors": {
+        "nvidia": "NVIDIA",
+        "amd": "AMD",
+        "intel": "Intel",
+        "other": "Other"
+      },
+      "memoryTypes": {
+        "dedicated": "Dedicated",
+        "shared": "Shared with system RAM",
+        "unknown": "Unknown"
+      },
+      "sources": {
+        "nvml": "NVIDIA driver (NVML)",
+        "sysfs": "Linux sysfs"
+      }
+    },
+    "storage": {
+      "none": "No disks detected.",
+      "fileSystem": "File system",
+      "total": "Total",
+      "free": "Free",
+      "type": "Type",
+      "removable": "Removable",
+      "types": {
+        "ssd": "SSD",
+        "hdd": "HDD",
+        "unknown": "Unknown"
+      },
+      "mountPoints": "Mount points",
+      "freeOf": "{{free}} free of {{total}}",
+      "encryptedVolume": "Encrypted volume ({{device}})",
+      "mappedVolume": "Mapped volume ({{device}})"
+    }
   }
 }
