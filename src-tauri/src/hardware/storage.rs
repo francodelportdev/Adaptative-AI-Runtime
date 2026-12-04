@@ -3,16 +3,16 @@ use sysinfo::{DiskKind, Disks};
 
 use super::HardwareError;
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DiskInfo {
-    pub name: String,
-    pub mount_point: String,
+    pub device: String,
     pub file_system: String,
     pub total_bytes: u64,
     pub free_bytes: u64,
     pub kind: DiskType,
     pub removable: bool,
+    pub mount_points: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -33,33 +33,143 @@ impl From<DiskKind> for DiskType {
     }
 }
 
+// One mounted filesystem as reported by the OS, before grouping
+#[derive(Debug, Clone)]
+struct MountEntry {
+    device: String,
+    mount_point: String,
+    file_system: String,
+    total_bytes: u64,
+    free_bytes: u64,
+    kind: DiskType,
+    removable: bool,
+}
+
+const VIRTUAL_FILE_SYSTEMS: [&str; 8] = [
+    "tmpfs", "devtmpfs", "ramfs", "overlay", "squashfs", "proc", "sysfs", "efivarfs",
+];
+
 pub fn detect() -> Result<Vec<DiskInfo>, HardwareError> {
     let disks =
         Disks::new_with_refreshed_list().map_err(|e| HardwareError::System(e.to_string()))?;
 
-    Ok(disks
-        .iter()
-        .filter(|disk| disk.total_space() > 0)
-        .map(|disk| DiskInfo {
-            name: disk.name().to_string_lossy().into_owned(),
-            mount_point: disk.mount_point().to_string_lossy().into_owned(),
-            file_system: disk.file_system().to_string_lossy().into_owned(),
-            total_bytes: disk.total_space(),
-            free_bytes: disk.available_space(),
-            kind: disk.kind().into(),
-            removable: disk.is_removable(),
-        })
-        .collect())
+    let entries = disks.iter().map(|disk| MountEntry {
+        device: disk.name().to_string_lossy().into_owned(),
+        mount_point: disk.mount_point().to_string_lossy().into_owned(),
+        file_system: disk.file_system().to_string_lossy().into_owned(),
+        total_bytes: disk.total_space(),
+        free_bytes: disk.available_space(),
+        kind: disk.kind().into(),
+        removable: disk.is_removable(),
+    });
+    Ok(group_by_device(entries))
+}
+
+fn is_virtual(entry: &MountEntry) -> bool {
+    entry.total_bytes == 0
+        || VIRTUAL_FILE_SYSTEMS.contains(&entry.file_system.to_ascii_lowercase().as_str())
+        || entry.device.starts_with("/dev/loop")
+}
+
+// Device paths identify a partition; other names (e.g. Windows volume labels) may repeat
+fn group_key(entry: &MountEntry) -> &str {
+    if entry.device.starts_with("/dev/") {
+        &entry.device
+    } else {
+        &entry.mount_point
+    }
+}
+
+fn group_by_device(entries: impl IntoIterator<Item = MountEntry>) -> Vec<DiskInfo> {
+    let mut groups: Vec<DiskInfo> = Vec::new();
+
+    for entry in entries.into_iter().filter(|e| !is_virtual(e)) {
+        let key = group_key(&entry);
+        let existing = groups
+            .iter_mut()
+            .find(|g| g.device == key || g.mount_points.iter().any(|m| m == key));
+
+        match existing {
+            Some(group) => group.mount_points.push(entry.mount_point),
+            None => groups.push(DiskInfo {
+                device: entry.device,
+                file_system: entry.file_system,
+                total_bytes: entry.total_bytes,
+                free_bytes: entry.free_bytes,
+                kind: entry.kind,
+                removable: entry.removable,
+                mount_points: vec![entry.mount_point],
+            }),
+        }
+    }
+
+    for group in &mut groups {
+        group.mount_points.sort();
+    }
+    groups.sort_by(|a, b| a.mount_points.first().cmp(&b.mount_points.first()));
+    groups
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn entry(device: &str, mount: &str, fs: &str, total: u64) -> MountEntry {
+        MountEntry {
+            device: device.into(),
+            mount_point: mount.into(),
+            file_system: fs.into(),
+            total_bytes: total,
+            free_bytes: total / 2,
+            kind: DiskType::Ssd,
+            removable: false,
+        }
+    }
+
     #[test]
     fn maps_disk_kinds() {
         assert_eq!(DiskType::from(DiskKind::SSD), DiskType::Ssd);
         assert_eq!(DiskType::from(DiskKind::HDD), DiskType::Hdd);
         assert_eq!(DiskType::from(DiskKind::Unknown(-1)), DiskType::Unknown);
+    }
+
+    #[test]
+    fn groups_btrfs_subvolumes_on_same_device() {
+        let disks = group_by_device([
+            entry("/dev/mapper/luks-1", "/home", "btrfs", 100),
+            entry("/dev/mapper/luks-1", "/", "btrfs", 100),
+            entry("/dev/sdb2", "/boot", "ext4", 10),
+        ]);
+
+        assert_eq!(disks.len(), 2);
+        assert_eq!(disks[0].device, "/dev/mapper/luks-1");
+        assert_eq!(disks[0].mount_points, vec!["/", "/home"]);
+        assert_eq!(disks[0].total_bytes, 100);
+        assert_eq!(disks[1].mount_points, vec!["/boot"]);
+    }
+
+    #[test]
+    fn ignores_virtual_and_loop_filesystems() {
+        let disks = group_by_device([
+            entry("tmpfs", "/tmp", "tmpfs", 50),
+            entry("overlay", "/var/lib/containers", "overlay", 50),
+            entry("/dev/loop3", "/snap/core/1", "squashfs", 50),
+            entry("/dev/loop4", "/mnt/image", "ext4", 50),
+            entry("/dev/sda1", "/data", "ext4", 0),
+            entry("/dev/nvme0n1p2", "/", "ext4", 100),
+        ]);
+
+        assert_eq!(disks.len(), 1);
+        assert_eq!(disks[0].device, "/dev/nvme0n1p2");
+    }
+
+    #[test]
+    fn keeps_non_device_names_separate_by_mount_point() {
+        let disks = group_by_device([
+            entry("", "C:\\", "NTFS", 100),
+            entry("", "D:\\", "NTFS", 200),
+        ]);
+
+        assert_eq!(disks.len(), 2);
     }
 }
