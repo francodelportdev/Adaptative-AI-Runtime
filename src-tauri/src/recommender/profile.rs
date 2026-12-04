@@ -8,6 +8,8 @@ use super::ggml::tensor_bytes;
 pub struct ModelProfile {
     pub layer_bytes: Vec<u64>,
     pub non_layer_bytes: u64,
+    // Output projection, included in non_layer_bytes; moves to VRAM on full offload
+    pub output_bytes: u64,
     pub kv_bytes_per_token_per_layer: u64,
     pub max_context: Option<u64>,
     pub file_size_bytes: u64,
@@ -40,6 +42,8 @@ impl ModelProfile {
 
         let mut layer_bytes = vec![0u64; layers_usize];
         let mut non_layer_bytes = 0u64;
+        let mut output_bytes = None;
+        let mut token_embd_bytes = None;
         let mut weights_from_file_size = false;
 
         for tensor in &model.tensors {
@@ -52,11 +56,22 @@ impl ModelProfile {
             };
             match layer_index(&tensor.name).and_then(|i| layer_bytes.get_mut(i)) {
                 Some(slot) => *slot = slot.saturating_add(bytes),
-                None => non_layer_bytes = non_layer_bytes.saturating_add(bytes),
+                None => {
+                    non_layer_bytes = non_layer_bytes.saturating_add(bytes);
+                    match tensor.name.as_str() {
+                        OUTPUT_TENSOR => output_bytes = Some(bytes),
+                        TOKEN_EMBD_TENSOR => token_embd_bytes = Some(bytes),
+                        _ => {}
+                    }
+                }
             }
         }
 
+        // Tied embeddings: without an output tensor, token_embd doubles as the output
+        let mut output_bytes = output_bytes.or(token_embd_bytes).unwrap_or(0);
+
         if weights_from_file_size {
+            output_bytes = 0;
             // Without per-tensor sizes, spread the file evenly over the layers
             let per_layer = info.file_size_bytes / layers;
             layer_bytes = vec![per_layer; layers_usize];
@@ -66,6 +81,7 @@ impl ModelProfile {
         Ok(Self {
             layer_bytes,
             non_layer_bytes,
+            output_bytes,
             kv_bytes_per_token_per_layer,
             max_context: info.context_length,
             file_size_bytes: info.file_size_bytes,
@@ -73,6 +89,9 @@ impl ModelProfile {
         })
     }
 }
+
+const OUTPUT_TENSOR: &str = "output.weight";
+const TOKEN_EMBD_TENSOR: &str = "token_embd.weight";
 
 // "blk.12.attn_q.weight" -> 12
 fn layer_index(name: &str) -> Option<usize> {
@@ -137,6 +156,24 @@ mod tests {
         // 2 kv heads * (64 + 64) * 2 bytes
         assert_eq!(profile.kv_bytes_per_token_per_layer, 512);
         assert!(!profile.weights_from_file_size);
+        // No output tensor: tied to token_embd
+        assert_eq!(profile.output_bytes, 256 * 100 * 2);
+    }
+
+    #[test]
+    fn uses_output_tensor_when_present() {
+        let model = ParsedModel {
+            info: info(Some(1), 0),
+            tensors: vec![
+                tensor("token_embd.weight", &[256, 1000], 1),
+                tensor("output.weight", &[256, 1000], 14),
+                tensor("blk.0.attn_q.weight", &[256, 256], 0),
+            ],
+        };
+        let profile = ModelProfile::from_parsed(&model).expect("profile");
+
+        assert_eq!(profile.output_bytes, 1000 * 210);
+        assert_eq!(profile.non_layer_bytes, 256 * 1000 * 2 + 1000 * 210);
     }
 
     #[test]

@@ -176,6 +176,7 @@
       "contextMaxUnknown": "El modelo no declara su contexto máximo, así que solo se probaron tamaños estándar.",
       "kvCacheLimitsContext": "Contexto limitado a {{contextSize}} de {{maxContext}} tokens: una caché KV mayor no cabría en memoria con margen suficiente.",
       "contextLimitedToKeepGpuLayers": "Contexto limitado a {{contextSize}} de {{maxContext}} tokens para mantener {{gpuLayers}} capas en la GPU; un contexto mayor devolvería capas a la CPU.",
+      "layersTradedForContext": "{{tradedLayers}} capa(s) pasan de la GPU a la CPU para llegar a {{contextSize}} tokens de contexto (como máximo se ceden {{maxTraded}} para esto).",
       "noDedicatedGpu": "No se encontró una GPU con VRAM dedicada conocida. Las GPU integradas aún no se usan, así que el modelo se ejecuta en la CPU.",
       "fullOffload": "Las {{totalLayers}} capas caben en el presupuesto de {{vramBudget}} de VRAM, incluida su caché KV.",
       "partialOffload": "{{gpuLayers}} de {{totalLayers}} capas caben en el presupuesto de {{vramBudget}} de VRAM; el resto se ejecuta en la CPU.",

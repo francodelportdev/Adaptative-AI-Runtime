@@ -7,6 +7,7 @@ export type ReasonKey =
   | "contextMaxUnknown"
   | "kvCacheLimitsContext"
   | "contextLimitedToKeepGpuLayers"
+  | "layersTradedForContext"
   | "noDedicatedGpu"
   | "fullOffload"
   | "partialOffload"

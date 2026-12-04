@@ -12,6 +12,9 @@ pub const RUNTIME_OVERHEAD: u64 = 300 * MIB;
 const COMFORTABLE_PERCENT: u64 = 85;
 const MIN_RECOMMENDED_CONTEXT: u64 = 2048;
 const CONTEXT_CANDIDATES: [u64; 5] = [32768, 16384, 8192, 4096, 2048];
+// Preferred minimum context; up to this share of layers may leave the GPU to reach it
+const PREFERRED_CONTEXT: u64 = 4096;
+const MAX_LAYERS_TRADED_PERCENT: u64 = 10;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -86,6 +89,7 @@ pub enum ReasonKey {
     ContextMaxUnknown,
     KvCacheLimitsContext,
     ContextLimitedToKeepGpuLayers,
+    LayersTradedForContext,
     NoDedicatedGpu,
     FullOffload,
     PartialOffload,
@@ -135,12 +139,21 @@ pub fn plan_for_context(profile: &ModelProfile, budget: &MemoryBudget, context: 
     let cpu_layers = layers - gpu_layers;
     let cpu_layer_count = usize::try_from(cpu_layers).unwrap_or(usize::MAX);
 
+    let output_on_gpu = gpu_layers > 0 && gpu_layers == layers;
+    let output_vram = if output_on_gpu {
+        profile.output_bytes
+    } else {
+        0
+    };
+
     let ram = RamUsage {
         budget_bytes: budget.ram_budget,
         budget_if_closed_bytes: budget.ram_budget_if_closed,
         weights_bytes: profile.layer_bytes[..cpu_layer_count]
             .iter()
-            .fold(profile.non_layer_bytes, |acc, &b| acc.saturating_add(b)),
+            .fold(profile.non_layer_bytes - output_vram, |acc, &b| {
+                acc.saturating_add(b)
+            }),
         kv_bytes: kv_per_layer.saturating_mul(cpu_layers),
         overhead_bytes: if gpu_layers == 0 { RUNTIME_OVERHEAD } else { 0 },
     };
@@ -148,7 +161,7 @@ pub fn plan_for_context(profile: &ModelProfile, budget: &MemoryBudget, context: 
         budget_bytes: vram_budget,
         weights_bytes: profile.layer_bytes[cpu_layer_count..]
             .iter()
-            .fold(0u64, |acc, &b| acc.saturating_add(b)),
+            .fold(output_vram, |acc, &b| acc.saturating_add(b)),
         kv_bytes: kv_per_layer.saturating_mul(gpu_layers),
         overhead_bytes: if gpu_layers > 0 { RUNTIME_OVERHEAD } else { 0 },
     });
@@ -234,6 +247,10 @@ fn layers_fitting_in_vram(profile: &ModelProfile, kv_per_layer: u64, vram_budget
             break;
         }
         fitted += 1;
+    }
+    // Full offload also moves the output projection, as llama.cpp does
+    if fitted == profile.layer_count() && used.saturating_add(profile.output_bytes) > vram_budget {
+        fitted -= 1;
     }
     fitted
 }
@@ -349,11 +366,23 @@ pub fn recommend(profile: &ModelProfile, budget: &MemoryBudget) -> Plan {
         .collect();
     // Context never costs GPU layers: offload matters more for speed than extra context
     let target_gpu_layers = plans.last().map_or(0, |plan| plan.gpu_layers);
+    // Reaching the preferred context may cost a few layers; larger contexts never do
+    let preferred_context = profile
+        .max_context
+        .map_or(PREFERRED_CONTEXT, |max| max.min(PREFERRED_CONTEXT));
+    let tolerated_layers = profile.layer_count() * MAX_LAYERS_TRADED_PERCENT / 100;
+    let min_gpu_layers = |context: u64| {
+        if context == preferred_context {
+            target_gpu_layers.saturating_sub(tolerated_layers)
+        } else {
+            target_gpu_layers
+        }
+    };
 
     let fits = |plan: &Plan, allowed: &[PlanStatus], closing_apps: bool| {
         allowed.contains(&plan.status)
             && plan.requires_closing_apps == closing_apps
-            && plan.gpu_layers == target_gpu_layers
+            && plan.gpu_layers >= min_gpu_layers(plan.context_size)
     };
     let chosen = plans
         .iter()
@@ -382,11 +411,11 @@ pub fn recommend(profile: &ModelProfile, budget: &MemoryBudget) -> Plan {
             .unwrap_or_else(|| plan_for_context(profile, budget, smallest));
     };
 
-    let larger_fit_with_fewer_layers = plans[..index].iter().any(|plan| {
-        matches!(plan.status, PlanStatus::Comfortable | PlanStatus::Tight)
-            && plan.gpu_layers < target_gpu_layers
-    });
     let mut plan = plans[index].clone();
+    let larger_fit_with_fewer_layers = plans[..index].iter().any(|larger| {
+        matches!(larger.status, PlanStatus::Comfortable | PlanStatus::Tight)
+            && larger.gpu_layers < plan.gpu_layers
+    });
     let context_reason = match profile.max_context {
         None => Reason::new(ReasonKey::ContextMaxUnknown, &[]),
         Some(max) if plan.context_size >= max => Reason::new(
@@ -398,7 +427,7 @@ pub fn recommend(profile: &ModelProfile, budget: &MemoryBudget) -> Plan {
             &[
                 ("contextSize", Count(plan.context_size)),
                 ("maxContext", Count(max)),
-                ("gpuLayers", Count(target_gpu_layers)),
+                ("gpuLayers", Count(plan.gpu_layers)),
             ],
         ),
         Some(max) => Reason::new(
@@ -410,6 +439,19 @@ pub fn recommend(profile: &ModelProfile, budget: &MemoryBudget) -> Plan {
         ),
     };
     plan.reasons.insert(0, context_reason);
+    if plan.gpu_layers < target_gpu_layers {
+        plan.reasons.insert(
+            1,
+            Reason::new(
+                ReasonKey::LayersTradedForContext,
+                &[
+                    ("tradedLayers", Count(target_gpu_layers - plan.gpu_layers)),
+                    ("contextSize", Count(plan.context_size)),
+                    ("maxTraded", Count(tolerated_layers)),
+                ],
+            ),
+        );
+    }
     plan
 }
 
@@ -488,6 +530,7 @@ mod tests {
         ModelProfile {
             layer_bytes: vec![layer_mib * MIB; layers],
             non_layer_bytes: 200 * MIB,
+            output_bytes: 0,
             kv_bytes_per_token_per_layer: kv_per_token_layer,
             max_context: Some(max_ctx),
             file_size_bytes: 0,
@@ -550,12 +593,55 @@ mod tests {
         let plan = recommend(&model(48, 200, 4096, 8192), &desktop());
 
         assert_eq!(plan.device_mode, DeviceMode::Hybrid);
-        // (5200 - 300) MiB of VRAM / (200 MiB weights + 8 MiB KV) per layer at 2048 tokens
-        assert_eq!(plan.gpu_layers, 23);
-        assert_eq!(plan.context_size, 2048);
+        // 4900 MiB of usable VRAM: 23 layers at 2048 tokens (208 MiB each), 22 at 4096 (216 MiB);
+        // giving up 1 layer is within the 10% tolerance (4 of 48) to reach 4096
+        assert_eq!(plan.gpu_layers, 22);
+        assert_eq!(plan.context_size, 4096);
         assert!(has_reason(&plan, ReasonKey::PartialOffload));
+        assert!(has_reason(&plan, ReasonKey::LayersTradedForContext));
         let vram = plan.memory.vram.expect("vram usage");
         assert!(vram.weights_bytes + vram.kv_bytes + vram.overhead_bytes <= vram.budget_bytes);
+    }
+
+    #[test]
+    fn keeps_gpu_layers_when_reaching_4096_costs_too_many() {
+        // 500 MiB of KV per layer at 2048 tokens: 8 of 10 layers fit at 2048, only 4 at 4096,
+        // which exceeds the tolerance of 1 layer
+        let plan = recommend(&model(10, 100, 256_000, 8192), &desktop());
+
+        assert_eq!(plan.gpu_layers, 8);
+        assert_eq!(plan.context_size, 2048);
+        assert!(!has_reason(&plan, ReasonKey::LayersTradedForContext));
+    }
+
+    #[test]
+    fn counts_large_output_tensor_for_full_offload() {
+        // 20 layers of 200 MiB fit in 5200 MiB VRAM with the 300 MiB overhead, but a
+        // 1000 MiB output projection (large vocabulary) does not fit alongside them
+        let without_output = model(20, 200, 16, 4096);
+        let plan = recommend(&without_output, &desktop());
+        assert_eq!(plan.device_mode, DeviceMode::Gpu);
+        assert_eq!(plan.gpu_layers, 20);
+
+        let mut large_vocab = model(20, 200, 16, 4096);
+        large_vocab.non_layer_bytes += 1000 * MIB;
+        large_vocab.output_bytes = 1000 * MIB;
+        let plan = recommend(&large_vocab, &desktop());
+        assert_eq!(plan.device_mode, DeviceMode::Hybrid);
+        assert_eq!(plan.gpu_layers, 19);
+        assert_eq!(plan.memory.ram.weights_bytes, 1200 * MIB + 200 * MIB);
+    }
+
+    #[test]
+    fn moves_output_tensor_to_vram_on_full_offload() {
+        let mut profile = small_model();
+        profile.output_bytes = 150 * MIB;
+        let plan = recommend(&profile, &desktop());
+
+        assert_eq!(plan.device_mode, DeviceMode::Gpu);
+        let vram = plan.memory.vram.expect("vram usage");
+        assert_eq!(vram.weights_bytes, 36 * 64 * MIB + 150 * MIB);
+        assert_eq!(plan.memory.ram.weights_bytes, 50 * MIB);
     }
 
     #[test]
