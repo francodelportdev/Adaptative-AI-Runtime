@@ -6,6 +6,7 @@ version = 4
 name = "adaptativeairuntime"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "nvml-wrapper",
  "reqwest",
  "serde",
@@ -17,6 +18,7 @@ dependencies = [
  "tauri-plugin-opener",
  "thiserror 2.0.21",
  "tokio",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]

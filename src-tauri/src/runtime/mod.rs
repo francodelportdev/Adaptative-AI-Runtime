@@ -5,6 +5,7 @@ mod locator;
 mod logs;
 mod manager;
 mod settings;
+mod spawn;
 mod sse;
 
 use std::path::{Path, PathBuf};

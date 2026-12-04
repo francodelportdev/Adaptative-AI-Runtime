@@ -5,14 +5,15 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
+use std::process::Command as StdCommand;
 use tauri::{AppHandle, Emitter, Runtime};
 use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
-use tokio::process::{Child, Command};
 use tokio::sync::{Mutex, Notify};
 
 use super::args::{LOCALHOST, LaunchConfig, build_args};
 use super::error::{ErrorPayload, RuntimeError};
 use super::logs::{Failure, LogBuffer, LogLine, LogStream, classify_failure};
+use super::spawn::{ManagedChild, Spawner};
 
 pub const STATE_EVENT: &str = "runtime-state";
 pub const LOG_EVENT: &str = "runtime-log";
@@ -64,7 +65,7 @@ impl RuntimeStatus {
 struct Inner {
     // Bumped on every start and stop so background tasks of an old process exit
     session: u64,
-    child: Option<Child>,
+    child: Option<ManagedChild>,
     status: RuntimeStatus,
 }
 
@@ -74,6 +75,7 @@ pub struct RuntimeManager {
     logs: Arc<LogBuffer>,
     generation: Arc<std::sync::Mutex<Option<Arc<Notify>>>>,
     pub client: reqwest::Client,
+    spawner: Spawner,
 }
 
 impl RuntimeManager {
@@ -91,6 +93,7 @@ impl RuntimeManager {
             logs: Arc::new(LogBuffer::default()),
             generation: Arc::default(),
             client,
+            spawner: Spawner::new(tauri::async_runtime::handle().inner().clone())?,
         })
     }
 
@@ -122,13 +125,14 @@ impl RuntimeManager {
         self.logs.clear();
 
         let port = free_port()?;
-        let mut child = Command::new(backend)
+        let mut command = StdCommand::new(backend);
+        command
             .args(build_args(model, &config, port))
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .kill_on_drop(true)
-            .spawn()?;
+            .stderr(Stdio::piped());
+        let mut managed = self.spawner.spawn(command).await?;
+        let child = &mut managed.child;
 
         if let Some(stdout) = child.stdout.take() {
             self.spawn_log_reader(app, stdout, LogStream::Stdout);
@@ -156,7 +160,7 @@ impl RuntimeManager {
         let session = {
             let mut inner = self.inner.lock().await;
             inner.session += 1;
-            inner.child = Some(child);
+            inner.child = Some(managed);
             inner.status = status.clone();
             inner.session
         };
@@ -246,7 +250,7 @@ impl RuntimeManager {
                 if inner.session != session {
                     return;
                 }
-                let exit = match inner.child.as_mut().map(Child::try_wait) {
+                let exit = match inner.child.as_mut().map(|managed| managed.child.try_wait()) {
                     Some(Ok(Some(exit))) => Some(exit.code()),
                     Some(Err(_)) | None => Some(None),
                     Some(Ok(None)) => None,
@@ -316,10 +320,10 @@ impl RuntimeManager {
     }
 }
 
-async fn kill(mut child: Child) {
-    let _ = child.start_kill();
+async fn kill(mut managed: ManagedChild) {
+    let _ = managed.child.start_kill();
     // Reap the process so it does not linger as a zombie
-    let _ = tokio::time::timeout(STOP_TIMEOUT, child.wait()).await;
+    let _ = tokio::time::timeout(STOP_TIMEOUT, managed.child.wait()).await;
 }
 
 fn emit_state<R: Runtime>(app: &AppHandle<R>, status: &RuntimeStatus) {
