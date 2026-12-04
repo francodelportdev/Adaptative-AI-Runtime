@@ -13,9 +13,6 @@
     "dashboard": {
       "description": "Overview of your local AI runtime."
     },
-    "models": {
-      "description": "Manage the models available on this device."
-    },
     "comingSoon": "Coming soon."
   },
   "settings": {
@@ -104,6 +101,38 @@
       "freeOf": "{{free}} free of {{total}}",
       "encryptedVolume": "Encrypted volume ({{device}})",
       "mappedVolume": "Mapped volume ({{device}})"
+    }
+  },
+  "models": {
+    "description": "Inspect a local GGUF model before running it.",
+    "selectFile": "Select model file",
+    "analyzing": "Reading model metadata…",
+    "empty": "Select a .gguf file to see its details.",
+    "unknown": "Unknown",
+    "card": {
+      "title": "Model",
+      "architecture": "Architecture",
+      "parameters": "Parameters",
+      "quantization": "Quantization",
+      "quantizationInferred": "inferred from tensor types",
+      "fileSize": "File size",
+      "contextLength": "Context length",
+      "tokens_one": "{{value}} token",
+      "tokens_other": "{{value}} tokens",
+      "layers": "Layers",
+      "kvCache": "Estimated KV cache memory",
+      "kvCacheAt_one": "At {{value}} token",
+      "kvCacheAt_other": "At {{value}} tokens",
+      "kvCacheHint": "F16 cache for keys and values across all layers. Model weights are not included."
+    },
+    "errors": {
+      "notGguf": "This file is not a GGUF model.",
+      "unsupportedVersion": "This GGUF version is not supported.",
+      "truncated": "The file is incomplete or truncated.",
+      "corrupt": "The file is corrupt.",
+      "io": "The file could not be read.",
+      "task": "The analysis was interrupted.",
+      "unknown": "The model could not be analyzed."
     }
   }
 }
