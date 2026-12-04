@@ -1,7 +1,14 @@
-import { invoke } from "@tauri-apps/api/core";
+import { type Channel, invoke } from "@tauri-apps/api/core";
 import type { HardwareInfo } from "../features/hardware/types";
 import type { ModelAnalysis } from "../features/models/types";
 import type { Plan } from "../features/recommender/types";
+import type {
+  BackendInfo,
+  ChatEvent,
+  ChatMessagePayload,
+  LogLine,
+  RuntimeStatus,
+} from "../features/runtime/types";
 
 // Register each Rust command here as `name: { args; result }`
 export interface Commands {
@@ -9,6 +16,17 @@ export interface Commands {
   analyze_model: { args: { path: string }; result: ModelAnalysis };
   recommend_plan: { args: { modelPath: string }; result: Plan };
   evaluate_plan: { args: { modelPath: string; contextSize: number }; result: Plan };
+  get_backend: { args: undefined; result: BackendInfo };
+  set_backend_path: { args: { path: string | null }; result: BackendInfo };
+  start_runtime: { args: { modelPath: string; contextSize: number }; result: RuntimeStatus };
+  stop_runtime: { args: undefined; result: RuntimeStatus };
+  get_runtime_status: { args: undefined; result: RuntimeStatus };
+  get_runtime_logs: { args: undefined; result: LogLine[] };
+  chat_send: {
+    args: { messages: ChatMessagePayload[]; onEvent: Channel<ChatEvent> };
+    result: null;
+  };
+  cancel_chat: { args: undefined; result: null };
 }
 
 type CommandName = keyof Commands & string;

@@ -1,0 +1,96 @@
+import { listen } from "@tauri-apps/api/event";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { invokeCommand } from "../../lib/tauri";
+import { type RuntimeErrorInfo, toRuntimeError } from "./errors";
+import type { BackendInfo, LogLine, RuntimeStatus } from "./types";
+
+const STATE_EVENT = "runtime-state";
+const LOG_EVENT = "runtime-log";
+// Mirrors the Rust ring buffer size
+const MAX_LOG_LINES = 500;
+
+export type BackendState =
+  | { status: "checking" }
+  | { status: "found"; info: BackendInfo }
+  | { status: "missing"; error: RuntimeErrorInfo };
+
+interface RuntimeContextValue {
+  status: RuntimeStatus;
+  logs: LogLine[];
+  backend: BackendState;
+  refreshBackend: () => void;
+  setBackendPath: (path: string | null) => Promise<RuntimeErrorInfo | null>;
+  start: (modelPath: string, contextSize: number) => Promise<RuntimeErrorInfo | null>;
+  stop: () => Promise<void>;
+}
+
+const INITIAL_STATUS: RuntimeStatus = { state: "stopped", model: null, port: null, error: null };
+
+const RuntimeContext = createContext<RuntimeContextValue | null>(null);
+
+export function RuntimeProvider({ children }: { children: ReactNode }) {
+  const [status, setStatus] = useState<RuntimeStatus>(INITIAL_STATUS);
+  const [logs, setLogs] = useState<LogLine[]>([]);
+  const [backend, setBackend] = useState<BackendState>({ status: "checking" });
+
+  const refreshBackend = useCallback(() => {
+    setBackend({ status: "checking" });
+    invokeCommand("get_backend")
+      .then((info) => setBackend({ status: "found", info }))
+      .catch((err: unknown) => setBackend({ status: "missing", error: toRuntimeError(err) }));
+  }, []);
+
+  useEffect(() => {
+    refreshBackend();
+    void invokeCommand("get_runtime_status").then(setStatus);
+    void invokeCommand("get_runtime_logs").then(setLogs);
+
+    const unlistenState = listen<RuntimeStatus>(STATE_EVENT, (event) => setStatus(event.payload));
+    const unlistenLog = listen<LogLine>(LOG_EVENT, (event) =>
+      setLogs((lines) => [...lines, event.payload].slice(-MAX_LOG_LINES)),
+    );
+    return () => {
+      void unlistenState.then((unlisten) => unlisten());
+      void unlistenLog.then((unlisten) => unlisten());
+    };
+  }, [refreshBackend]);
+
+  const setBackendPath = useCallback(async (path: string | null) => {
+    try {
+      const info = await invokeCommand("set_backend_path", { path });
+      setBackend({ status: "found", info });
+      return null;
+    } catch (err: unknown) {
+      const error = toRuntimeError(err);
+      // A rejected custom path is not saved, so the previous backend still applies
+      if (path === null) setBackend({ status: "missing", error });
+      return error;
+    }
+  }, []);
+
+  const start = useCallback(async (modelPath: string, contextSize: number) => {
+    setLogs([]);
+    try {
+      setStatus(await invokeCommand("start_runtime", { modelPath, contextSize }));
+      return null;
+    } catch (err: unknown) {
+      return toRuntimeError(err);
+    }
+  }, []);
+
+  const stop = useCallback(async () => {
+    setStatus(await invokeCommand("stop_runtime"));
+  }, []);
+
+  const value = useMemo(
+    () => ({ status, logs, backend, refreshBackend, setBackendPath, start, stop }),
+    [status, logs, backend, refreshBackend, setBackendPath, start, stop],
+  );
+  return <RuntimeContext.Provider value={value}>{children}</RuntimeContext.Provider>;
+}
+
+export function useRuntime(): RuntimeContextValue {
+  const context = useContext(RuntimeContext);
+  if (!context) throw new Error("useRuntime must be used inside RuntimeProvider");
+  return context;
+}
