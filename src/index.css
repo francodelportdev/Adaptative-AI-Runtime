@@ -5,3 +5,10 @@
   font-family: Inter, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
+
+/* 100vh is not updated on resize in WebKitGTK, so size from the window instead */
+html,
+body,
+#root {
+  height: 100%;
+}
