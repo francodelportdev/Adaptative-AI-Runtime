@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Sidebar } from "./components/Sidebar";
 import { HardwarePage } from "./pages/HardwarePage";
+import { ModelsPage } from "./pages/ModelsPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import type { PageId } from "./pages/types";
@@ -24,6 +25,8 @@ function ActivePage({ page }: { page: PageId }) {
   switch (page) {
     case "hardware":
       return <HardwarePage />;
+    case "models":
+      return <ModelsPage />;
     case "settings":
       return <SettingsPage />;
     default:

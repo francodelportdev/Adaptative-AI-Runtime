@@ -13,9 +13,6 @@
     "dashboard": {
       "description": "Resumen de tu runtime de IA local."
     },
-    "models": {
-      "description": "Gestiona los modelos disponibles en este dispositivo."
-    },
     "comingSoon": "Próximamente."
   },
   "settings": {
@@ -104,6 +101,38 @@
       "freeOf": "{{free}} libres de {{total}}",
       "encryptedVolume": "Volumen cifrado ({{device}})",
       "mappedVolume": "Volumen mapeado ({{device}})"
+    }
+  },
+  "models": {
+    "description": "Inspecciona un modelo GGUF local antes de ejecutarlo.",
+    "selectFile": "Seleccionar archivo de modelo",
+    "analyzing": "Leyendo los metadatos del modelo…",
+    "empty": "Selecciona un archivo .gguf para ver sus detalles.",
+    "unknown": "Desconocido",
+    "card": {
+      "title": "Modelo",
+      "architecture": "Arquitectura",
+      "parameters": "Parámetros",
+      "quantization": "Cuantización",
+      "quantizationInferred": "deducida de los tipos de tensor",
+      "fileSize": "Tamaño del archivo",
+      "contextLength": "Longitud de contexto",
+      "tokens_one": "{{value}} token",
+      "tokens_other": "{{value}} tokens",
+      "layers": "Capas",
+      "kvCache": "Memoria estimada de la caché KV",
+      "kvCacheAt_one": "Con {{value}} token",
+      "kvCacheAt_other": "Con {{value}} tokens",
+      "kvCacheHint": "Caché F16 de claves y valores en todas las capas. No incluye los pesos del modelo."
+    },
+    "errors": {
+      "notGguf": "Este archivo no es un modelo GGUF.",
+      "unsupportedVersion": "Esta versión de GGUF no está soportada.",
+      "truncated": "El archivo está incompleto o truncado.",
+      "corrupt": "El archivo está dañado.",
+      "io": "No se pudo leer el archivo.",
+      "task": "El análisis se interrumpió.",
+      "unknown": "No se pudo analizar el modelo."
     }
   }
 }
