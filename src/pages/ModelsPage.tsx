@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../components/PageHeader";
 import { ModelInfoCard } from "../features/models/components/ModelInfoCard";
+import { RecommendationCard } from "../features/recommender/components/RecommendationCard";
 import { useModelAnalysis } from "../features/models/useModelAnalysis";
 
 export function ModelsPage() {
@@ -34,8 +35,9 @@ export function ModelsPage() {
       {loading && <p className="text-sm text-neutral-400">{t("models.analyzing")}</p>}
 
       {!loading && data && (
-        <div className="max-w-3xl">
+        <div className="grid max-w-6xl grid-cols-1 items-start gap-4 xl:grid-cols-2">
           <ModelInfoCard analysis={data} />
+          <RecommendationCard key={data.info.filePath} modelPath={data.info.filePath} />
         </div>
       )}
 

@@ -7,8 +7,12 @@ mod sysfs;
 use serde::Serialize;
 
 pub use cpu::CpuInfo;
-pub use gpu::GpuInfo;
+pub use gpu::{GpuInfo, GpuMemoryType};
+#[cfg(test)]
+pub use gpu::{GpuSource, GpuVendor};
 pub use memory::MemoryInfo;
+#[cfg(test)]
+pub use memory::SwapInfo;
 pub use storage::DiskInfo;
 
 #[derive(Debug, thiserror::Error)]

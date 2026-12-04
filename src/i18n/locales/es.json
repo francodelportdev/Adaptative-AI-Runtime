@@ -134,5 +134,72 @@
       "task": "El análisis se interrumpió.",
       "unknown": "No se pudo analizar el modelo."
     }
+  },
+  "recommendation": {
+    "title": "Recomendación",
+    "loading": "Planificando cómo ejecutar este modelo…",
+    "why": "Por qué",
+    "requiresClosingApps": "Requiere cerrar otras aplicaciones",
+    "status": {
+      "comfortable": "Holgado",
+      "tight": "Ajustado",
+      "exceedsRam": "Supera la RAM",
+      "doesNotFit": "No cabe"
+    },
+    "deviceMode": "Dispositivo",
+    "devices": {
+      "gpu": "GPU",
+      "hybrid": "GPU + CPU",
+      "cpu": "Solo CPU"
+    },
+    "gpuLayers": "Capas en GPU",
+    "contextSize": "Tamaño de contexto",
+    "threads": "Hilos de CPU",
+    "context": {
+      "label": "Tamaño de contexto",
+      "tokens": "{{value}} tokens",
+      "recommended": "Recomendado"
+    },
+    "memory": {
+      "ram": "RAM",
+      "vram": "VRAM",
+      "weights": "Pesos",
+      "kv": "Caché KV",
+      "overhead": "Sobrecarga",
+      "free": "Libre {{value}}",
+      "over": "Supera el presupuesto en {{value}}",
+      "usedOfBudget": "{{used}} de {{budget}} de presupuesto",
+      "usedOfBudgetClosingApps": "{{used}} de {{budget}} de presupuesto, tras cerrar aplicaciones",
+      "availableNow": "{{value}} disponibles ahora"
+    },
+    "reasons": {
+      "weightsFromFileSize": "Hay tipos de tensor desconocidos, así que el tamaño de los pesos se estima con el tamaño del archivo ({{fileSize}}) repartido entre las capas.",
+      "contextAtModelMax": "Usa el contexto completo del modelo: {{contextSize}} tokens.",
+      "contextMaxUnknown": "El modelo no declara su contexto máximo, así que solo se probaron tamaños estándar.",
+      "kvCacheLimitsContext": "Contexto limitado a {{contextSize}} de {{maxContext}} tokens: una caché KV mayor no cabría en memoria con margen suficiente.",
+      "contextLimitedToKeepGpuLayers": "Contexto limitado a {{contextSize}} de {{maxContext}} tokens para mantener {{gpuLayers}} capas en la GPU; un contexto mayor devolvería capas a la CPU.",
+      "layersTradedForContext": "{{tradedLayers}} capa(s) pasan de la GPU a la CPU para llegar a {{contextSize}} tokens de contexto (como máximo se ceden {{maxTraded}} para esto).",
+      "noDedicatedGpu": "No se encontró una GPU con VRAM dedicada conocida. Las GPU integradas aún no se usan, así que el modelo se ejecuta en la CPU.",
+      "fullOffload": "Las {{totalLayers}} capas caben en el presupuesto de {{vramBudget}} de VRAM, incluida su caché KV.",
+      "partialOffload": "{{gpuLayers}} de {{totalLayers}} capas caben en el presupuesto de {{vramBudget}} de VRAM; el resto se ejecuta en la CPU.",
+      "gpuTooSmall": "Una sola capa necesita {{needed}} de VRAM, más que el presupuesto de {{vramBudget}}, así que no se usa la GPU.",
+      "fitsComfortably": "Necesita {{used}} de RAM de un presupuesto de {{ramBudget}} y deja {{free}} libres.",
+      "tightFit": "Necesita {{used}} de RAM de un presupuesto de {{ramBudget}} y solo deja {{free}} libres.",
+      "closeAppsToFit": "Necesita {{used}} de RAM, más que los {{ramBudget}} disponibles ahora. Cabe en {{ramBudgetIfClosed}} si cierras otras aplicaciones.",
+      "exceedsRamMmap": "Los pesos ({{weights}}) no caben ni cerrando otras aplicaciones ({{ramBudgetIfClosed}}). Se pueden leer del disco a medida que se necesiten, pero será muy lento.",
+      "doesNotFit": "Solo la caché KV y los búferes necesitan {{needed}}, más que los {{ramBudgetIfClosed}} disponibles cerrando otras aplicaciones.",
+      "kvCacheSize": "La caché KV ocupa {{kvBytes}} con {{contextSize}} tokens (claves y valores F16 en todas las capas).",
+      "swapNotCounted": "El swap ({{swap}}) no se cuenta como memoria utilizable: ejecutar un modelo desde swap o zram es demasiado lento.",
+      "threadsFromPhysicalCores": "Usa {{threads}} hilos de CPU, uno por núcleo físico.",
+      "threadsUnknown": "Se desconoce el número de núcleos físicos, así que el número de hilos queda en manos del runtime."
+    },
+    "errors": {
+      "model": "No se pudo leer el archivo del modelo.",
+      "missingMetadata": "Al modelo le faltan los metadatos necesarios para planificar la memoria.",
+      "hardwareUnavailable": "La información de memoria no está disponible.",
+      "invalidContext": "Tamaño de contexto no válido.",
+      "task": "La planificación se interrumpió.",
+      "unknown": "No se pudo planificar cómo ejecutar este modelo."
+    }
   }
 }

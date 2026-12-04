@@ -1,0 +1,81 @@
+use crate::hardware::{GpuMemoryType, HardwareInfo};
+
+use super::RecommendError;
+
+pub const MIB: u64 = 1024 * 1024;
+pub const GIB: u64 = 1024 * MIB;
+
+// Kept free for the OS and other apps while the model runs
+pub const RAM_SAFETY_RESERVE: u64 = GIB;
+// Kept free for the OS in the "close other apps" scenario
+pub const RAM_CLOSE_APPS_RESERVE: u64 = 2 * GIB;
+// Driver and compute context allocated on the GPU before any model data
+pub const VRAM_DRIVER_RESERVE: u64 = 600 * MIB;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MemoryBudget {
+    pub ram_total: u64,
+    pub ram_available: u64,
+    pub ram_budget: u64,
+    pub ram_budget_if_closed: u64,
+    pub swap_bytes: u64,
+    pub gpu: GpuBudget,
+    pub threads: Option<usize>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GpuBudget {
+    // Dedicated VRAM with a known free amount
+    Dedicated { available: u64, budget: u64 },
+    // Only integrated or unknown GPUs: CPU-only for now
+    NotUsable,
+}
+
+impl GpuBudget {
+    pub fn vram_budget(&self) -> Option<u64> {
+        match self {
+            Self::Dedicated { budget, .. } => Some(*budget),
+            Self::NotUsable => None,
+        }
+    }
+}
+
+impl MemoryBudget {
+    pub fn from_hardware(hardware: &HardwareInfo) -> Result<Self, RecommendError> {
+        let memory = hardware
+            .memory
+            .as_ref()
+            .ok_or(RecommendError::HardwareUnavailable)?;
+
+        // Multi-GPU splitting is not planned yet, so only the GPU with most free VRAM counts
+        let best_gpu = hardware
+            .gpus
+            .iter()
+            .filter(|gpu| gpu.memory_type == GpuMemoryType::Dedicated)
+            .filter_map(|gpu| gpu.vram_available_bytes)
+            .max();
+        let gpu = match best_gpu {
+            Some(available) => GpuBudget::Dedicated {
+                available,
+                budget: available.saturating_sub(VRAM_DRIVER_RESERVE),
+            },
+            None => GpuBudget::NotUsable,
+        };
+
+        let swap_bytes = [memory.disk_swap, memory.zram_swap]
+            .into_iter()
+            .flatten()
+            .map(|swap| swap.total_bytes)
+            .sum();
+
+        Ok(Self {
+            ram_total: memory.total_bytes,
+            ram_available: memory.available_bytes,
+            ram_budget: memory.available_bytes.saturating_sub(RAM_SAFETY_RESERVE),
+            ram_budget_if_closed: memory.total_bytes.saturating_sub(RAM_CLOSE_APPS_RESERVE),
+            swap_bytes,
+            gpu,
+            threads: hardware.cpu.as_ref().and_then(|cpu| cpu.physical_cores),
+        })
+    }
+}

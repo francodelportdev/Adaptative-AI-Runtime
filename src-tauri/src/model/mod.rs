@@ -3,22 +3,34 @@ mod gguf;
 mod info;
 
 use std::fs::File;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
 pub use error::ModelError;
-pub use info::{ModelInfo, estimate_kv_cache_bytes};
+pub use gguf::TensorInfo;
+pub use info::{ModelInfo, estimate_kv_cache_bytes, kv_cache_bytes_per_token_per_layer};
 
-pub fn analyze(path: PathBuf) -> Result<ModelInfo, ModelError> {
-    let file = File::open(&path)?;
+// Header-derived info plus tensor layouts, without any tensor data
+#[derive(Debug)]
+pub struct ParsedModel {
+    pub info: ModelInfo,
+    pub tensors: Vec<TensorInfo>,
+}
+
+pub fn load(path: &Path) -> Result<ParsedModel, ModelError> {
+    let file = File::open(path)?;
     let file_size = file.metadata()?.len();
     let header = gguf::read_header(file)?;
-    Ok(ModelInfo::from_header(
-        &header,
-        path.to_string_lossy().into_owned(),
-        file_size,
-    ))
+    let info = ModelInfo::from_header(&header, path.to_string_lossy().into_owned(), file_size);
+    Ok(ParsedModel {
+        info,
+        tensors: header.tensors,
+    })
+}
+
+pub fn analyze(path: PathBuf) -> Result<ModelInfo, ModelError> {
+    load(&path).map(|parsed| parsed.info)
 }
 
 const DEFAULT_ESTIMATE_CONTEXT: u64 = 4096;

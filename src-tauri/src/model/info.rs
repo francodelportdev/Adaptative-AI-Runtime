@@ -202,11 +202,10 @@ fn ggml_type_name(ggml_type: u32) -> Option<&'static str> {
 
 const F16_BYTES: u64 = 2;
 
-// K and V caches in f16 across all layers. Per llama.cpp, a missing KV head count
+// F16 K and V cache for one token in one layer. Per llama.cpp, a missing KV head count
 // means no grouped-query attention, and a missing key/value length means
 // embedding_length / head_count.
-pub fn estimate_kv_cache_bytes(info: &ModelInfo, context_size: u64) -> Option<u64> {
-    let layers = info.block_count?;
+pub fn kv_cache_bytes_per_token_per_layer(info: &ModelInfo) -> Option<u64> {
     let heads = info.head_count.filter(|&h| h > 0)?;
     let kv_heads = info.head_count_kv.unwrap_or(heads);
     let head_dim = || info.embedding_length.map(|e| e / heads);
@@ -215,8 +214,12 @@ pub fn estimate_kv_cache_bytes(info: &ModelInfo, context_size: u64) -> Option<u6
 
     kv_heads
         .checked_mul(key_len.checked_add(value_len)?)?
-        .checked_mul(F16_BYTES)?
-        .checked_mul(layers)?
+        .checked_mul(F16_BYTES)
+}
+
+pub fn estimate_kv_cache_bytes(info: &ModelInfo, context_size: u64) -> Option<u64> {
+    kv_cache_bytes_per_token_per_layer(info)?
+        .checked_mul(info.block_count?)?
         .checked_mul(context_size)
 }
 

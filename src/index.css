@@ -17,3 +17,45 @@ body {
   position: fixed;
   inset: 0;
 }
+
+/* Fixed thumb size so markers can align with it (see ContextSlider THUMB_WIDTH_PX) */
+.context-slider {
+  appearance: none;
+  height: 16px;
+  margin: 0;
+  background: transparent;
+}
+
+.context-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--color-neutral-700);
+}
+
+.context-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 9999px;
+  background: var(--color-sky-500);
+}
+
+.context-slider::-moz-range-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--color-neutral-700);
+}
+
+.context-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--color-sky-500);
+}
+
+.context-slider:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--color-sky-300);
+  outline-offset: 2px;
+}
