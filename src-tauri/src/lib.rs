@@ -1,19 +1,44 @@
 mod hardware;
 mod model;
 mod recommender;
+mod runtime;
+
+use tauri::{Manager, RunEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(recommender::ProfileCache::default())
+        .setup(|app| {
+            app.manage(runtime::SettingsState::load(app.handle())?);
+            app.manage(runtime::RuntimeManager::new()?);
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             hardware::get_hardware_info,
             model::analyze_model,
             recommender::recommend_plan,
-            recommender::evaluate_plan
+            recommender::evaluate_plan,
+            runtime::get_backend,
+            runtime::set_backend_path,
+            runtime::start_runtime,
+            runtime::stop_runtime,
+            runtime::get_runtime_status,
+            runtime::get_runtime_logs,
+            runtime::chat_send,
+            runtime::cancel_chat
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application");
+
+    app.run(|app, event| {
+        // Never leave llama-server running after the app closes
+        if let RunEvent::Exit = event
+            && let Some(manager) = app.try_state::<runtime::RuntimeManager>()
+        {
+            tauri::async_runtime::block_on(manager.shutdown());
+        }
+    });
 }
