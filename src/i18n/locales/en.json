@@ -168,7 +168,9 @@
       "overhead": "Overhead",
       "free": "Free {{value}}",
       "over": "Over budget by {{value}}",
-      "usedOfBudget": "{{used}} of {{budget}} budget"
+      "usedOfBudget": "{{used}} of {{budget}} budget",
+      "usedOfBudgetClosingApps": "{{used}} of {{budget}} budget, after closing apps",
+      "availableNow": "{{value}} available now"
     },
     "reasons": {
       "weightsFromFileSize": "Some tensor types are unknown, so weight sizes are estimated from the file size ({{fileSize}}) spread evenly across layers.",

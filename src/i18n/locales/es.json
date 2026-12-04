@@ -168,7 +168,9 @@
       "overhead": "Sobrecarga",
       "free": "Libre {{value}}",
       "over": "Supera el presupuesto en {{value}}",
-      "usedOfBudget": "{{used}} de {{budget}} de presupuesto"
+      "usedOfBudget": "{{used}} de {{budget}} de presupuesto",
+      "usedOfBudgetClosingApps": "{{used}} de {{budget}} de presupuesto, tras cerrar aplicaciones",
+      "availableNow": "{{value}} disponibles ahora"
     },
     "reasons": {
       "weightsFromFileSize": "Hay tipos de tensor desconocidos, así que el tamaño de los pesos se estima con el tamaño del archivo ({{fileSize}}) repartido entre las capas.",

@@ -50,6 +50,12 @@ export function RecommendationCard({ modelPath }: { modelPath: string }) {
 
   const selected = context ?? plan.contextSize;
   const { ram, vram } = plan.memory;
+  const bytes = (value: number) => formatBytes(value, locale);
+  const ramUsed = ram.weightsBytes + ram.kvBytes + ram.overheadBytes;
+  // Plans beyond the current budget are judged against the "close other apps" budget
+  const usesClosedBudget =
+    plan.requiresClosingApps || plan.status === "exceedsRam" || plan.status === "doesNotFit";
+  const ramBudget = usesClosedBudget ? ram.budgetIfClosedBytes : ram.budgetBytes;
 
   return (
     <Card title={t("recommendation.title")}>
@@ -84,7 +90,21 @@ export function RecommendationCard({ modelPath }: { modelPath: string }) {
         <div className="flex flex-col gap-4">
           <MemoryBar
             title={t("recommendation.memory.ram")}
-            budgetBytes={ram.budgetBytes}
+            caption={t(
+              usesClosedBudget
+                ? "recommendation.memory.usedOfBudgetClosingApps"
+                : "recommendation.memory.usedOfBudget",
+              { used: bytes(ramUsed), budget: bytes(ramBudget) },
+            )}
+            marker={
+              usesClosedBudget
+                ? {
+                    bytes: ram.budgetBytes,
+                    label: t("recommendation.memory.availableNow", { value: bytes(ram.budgetBytes) }),
+                  }
+                : undefined
+            }
+            budgetBytes={ramBudget}
             weightsBytes={ram.weightsBytes}
             kvBytes={ram.kvBytes}
             overheadBytes={ram.overheadBytes}
@@ -92,6 +112,10 @@ export function RecommendationCard({ modelPath }: { modelPath: string }) {
           {vram && (
             <MemoryBar
               title={t("recommendation.memory.vram")}
+              caption={t("recommendation.memory.usedOfBudget", {
+                used: bytes(vram.weightsBytes + vram.kvBytes + vram.overheadBytes),
+                budget: bytes(vram.budgetBytes),
+              })}
               budgetBytes={vram.budgetBytes}
               weightsBytes={vram.weightsBytes}
               kvBytes={vram.kvBytes}

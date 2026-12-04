@@ -8,6 +8,13 @@ interface ContextSliderProps {
 }
 
 const MIN_CONTEXT = 512;
+// Must match the thumb width set for .context-slider in index.css
+const THUMB_WIDTH_PX = 16;
+
+// The thumb travels across the track minus its own width, so its center is offset by half
+function thumbCenter(ratio: number): string {
+  return `calc(${THUMB_WIDTH_PX / 2}px + (100% - ${THUMB_WIDTH_PX}px) * ${ratio})`;
+}
 
 // Powers of two from 512 up to the model max, plus the max and recommended values themselves
 export function contextSteps(max: number, recommended: number): number[] {
@@ -30,7 +37,7 @@ export function ContextSlider({ value, recommended, max, onChange }: ContextSlid
         <label htmlFor="context-slider" className="text-neutral-300">
           {t("recommendation.context.label")}
         </label>
-        <span className="font-mono text-neutral-100 tabular-nums">
+        <span className="text-neutral-100 tabular-nums">
           {t("recommendation.context.tokens", { value: number(value) })}
         </span>
       </div>
@@ -45,7 +52,7 @@ export function ContextSlider({ value, recommended, max, onChange }: ContextSlid
           const next = steps[Number(e.currentTarget.value)];
           if (next !== undefined) onChange(next);
         }}
-        className="w-full accent-sky-500"
+        className="context-slider w-full"
       />
       <div className="relative mt-1 h-5 text-xs text-neutral-500">
         <span className="absolute left-0">{number(steps[0] ?? MIN_CONTEXT)}</span>
@@ -55,7 +62,7 @@ export function ContextSlider({ value, recommended, max, onChange }: ContextSlid
             type="button"
             onClick={() => onChange(recommended)}
             className="absolute -translate-x-1/2 whitespace-nowrap text-sky-400 hover:text-sky-300"
-            style={{ left: `${(recommendedIndex / last) * 100}%` }}
+            style={{ left: thumbCenter(recommendedIndex / last) }}
           >
             ▲ {t("recommendation.context.recommended")}
           </button>

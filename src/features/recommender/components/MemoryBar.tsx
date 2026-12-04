@@ -3,6 +3,9 @@ import { useFormatters } from "../../hardware/useFormatters";
 
 interface MemoryBarProps {
   title: string;
+  caption: string;
+  // Optional reference line inside the bar, e.g. RAM available right now
+  marker?: { bytes: number; label: string };
   budgetBytes: number;
   weightsBytes: number;
   kvBytes: number;
@@ -15,7 +18,15 @@ const SEGMENTS = [
   { id: "overhead", className: "bg-neutral-400" },
 ] as const;
 
-export function MemoryBar({ title, budgetBytes, weightsBytes, kvBytes, overheadBytes }: MemoryBarProps) {
+export function MemoryBar({
+  title,
+  caption,
+  marker,
+  budgetBytes,
+  weightsBytes,
+  kvBytes,
+  overheadBytes,
+}: MemoryBarProps) {
   const { t } = useTranslation();
   const format = useFormatters();
   const used = weightsBytes + kvBytes + overheadBytes;
@@ -30,10 +41,7 @@ export function MemoryBar({ title, budgetBytes, weightsBytes, kvBytes, overheadB
       <div className="mb-1.5 flex items-baseline justify-between gap-4 text-sm">
         <span className="text-neutral-300">{title}</span>
         <span className="text-xs text-neutral-500 tabular-nums">
-          {t("recommendation.memory.usedOfBudget", {
-            used: format.bytes(used),
-            budget: format.bytes(budgetBytes),
-          })}
+          {caption}
         </span>
       </div>
       <div className="relative flex h-2.5 overflow-hidden rounded-full bg-neutral-800">
@@ -46,7 +54,23 @@ export function MemoryBar({ title, budgetBytes, weightsBytes, kvBytes, overheadB
             style={{ left: `${percent(budgetBytes)}%` }}
           />
         )}
+        {marker && (
+          <div
+            className="absolute top-0 bottom-0 w-0.5 bg-amber-400"
+            style={{ left: `${percent(marker.bytes)}%` }}
+          />
+        )}
       </div>
+      {marker && (
+        <div className="relative h-4 text-xs text-amber-400">
+          <span
+            className="absolute top-0.5 -translate-x-1/2 whitespace-nowrap"
+            style={{ left: `clamp(3rem, ${percent(marker.bytes)}%, calc(100% - 3rem))` }}
+          >
+            {marker.label}
+          </span>
+        </div>
+      )}
       <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-400">
         {SEGMENTS.map(({ id, className }) => (
           <li key={id} className="flex items-center gap-1.5">
