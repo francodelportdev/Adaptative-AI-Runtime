@@ -4,7 +4,7 @@ import { ModelInfoCard } from "../features/models/components/ModelInfoCard";
 import { RecommendationCard } from "../features/recommender/components/RecommendationCard";
 import { useModelAnalysis } from "../features/models/useModelAnalysis";
 
-export function ModelsPage() {
+export function ModelsPage({ onOpenChat }: { onOpenChat: () => void }) {
   const { t } = useTranslation();
   const { data, loading, error, selectAndAnalyze } = useModelAnalysis();
 
@@ -37,7 +37,7 @@ export function ModelsPage() {
       {!loading && data && (
         <div className="grid max-w-6xl grid-cols-1 items-start gap-4 xl:grid-cols-2">
           <ModelInfoCard analysis={data} />
-          <RecommendationCard key={data.info.filePath} modelPath={data.info.filePath} />
+          <RecommendationCard key={data.info.filePath} modelPath={data.info.filePath} onRunStarted={onOpenChat} />
         </div>
       )}
 

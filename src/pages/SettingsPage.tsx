@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../components/PageHeader";
+import { LlamaServerSettings } from "../features/settings/LlamaServerSettings";
 import { LanguageSelector } from "../features/settings/LanguageSelector";
 
 export function SettingsPage() {
@@ -8,9 +9,14 @@ export function SettingsPage() {
   return (
     <>
       <PageHeader title={t("nav.settings")} description={t("settings.description")} />
-      <section className="rounded-lg border border-neutral-800 bg-neutral-900/50 p-5">
-        <LanguageSelector />
-      </section>
+      <div className="flex max-w-2xl flex-col gap-4">
+        <section className="rounded-lg border border-neutral-800 bg-neutral-900/50 p-5">
+          <LanguageSelector />
+        </section>
+        <section className="rounded-lg border border-neutral-800 bg-neutral-900/50 p-5">
+          <LlamaServerSettings />
+        </section>
+      </div>
     </>
   );
 }
