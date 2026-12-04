@@ -59,9 +59,11 @@
     "memory": {
       "total": "Total RAM",
       "available": "Available RAM",
-      "swapTotal": "Total swap",
-      "swapFree": "Free swap",
-      "usage": "{{percent}} in use"
+      "usage": "{{percent}} in use",
+      "diskSwap": "Disk swap",
+      "zramSwap": "zram swap",
+      "swapValue": "{{free}} free of {{total}}",
+      "noSwap": "None"
     },
     "gpu": {
       "none": "No GPUs detected.",
@@ -97,7 +99,8 @@
         "ssd": "SSD",
         "hdd": "HDD",
         "unknown": "Unknown"
-      }
+      },
+      "mountPoints": "Mount points"
     }
   }
 }

@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { Badge } from "../../../components/Badge";
 import { Card } from "../../../components/Card";
 import { InfoList } from "../../../components/InfoList";
 import type { DiskInfo } from "../types";
@@ -18,9 +19,14 @@ export function StorageCard({ disks, error }: { disks: DiskInfo[]; error?: strin
       )}
       <div className="flex flex-col divide-y divide-neutral-800">
         {disks.map((disk) => (
-          <div key={`${disk.name}:${disk.mountPoint}`} className="py-3 first:pt-0 last:pb-0">
-            <p className="font-mono text-sm text-neutral-100">{disk.mountPoint}</p>
-            <p className="mb-3 truncate text-xs text-neutral-500">{format.text(disk.name)}</p>
+          <div key={`${disk.device}:${disk.mountPoints.join(",")}`} className="py-3 first:pt-0 last:pb-0">
+            <p className="truncate font-mono text-sm text-neutral-100">{format.text(disk.device)}</p>
+            <div className="mt-1.5 mb-3 flex flex-wrap items-center gap-1.5">
+              <span className="sr-only">{t("hardware.storage.mountPoints")}</span>
+              {disk.mountPoints.map((mountPoint) => (
+                <Badge key={mountPoint} label={mountPoint} />
+              ))}
+            </div>
             <UsageBar
               used={disk.totalBytes - disk.freeBytes}
               total={disk.totalBytes}

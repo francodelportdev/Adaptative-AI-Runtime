@@ -10,11 +10,17 @@ export interface CpuInfo {
   simd: SimdFeature[];
 }
 
+export interface SwapInfo {
+  totalBytes: number;
+  freeBytes: number;
+}
+
 export interface MemoryInfo {
   totalBytes: number;
   availableBytes: number;
-  swapTotalBytes: number;
-  swapFreeBytes: number;
+  diskSwap: SwapInfo | null;
+  // null where zram does not exist (non-Linux) or swap could not be read
+  zramSwap: SwapInfo | null;
 }
 
 export type GpuVendor = "nvidia" | "amd" | "intel" | "other";
@@ -33,13 +39,13 @@ export interface GpuInfo {
 export type DiskType = "ssd" | "hdd" | "unknown";
 
 export interface DiskInfo {
-  name: string;
-  mountPoint: string;
+  device: string;
   fileSystem: string;
   totalBytes: number;
   freeBytes: number;
   kind: DiskType;
   removable: boolean;
+  mountPoints: string[];
 }
 
 export type HardwareSection = "cpu" | "memory" | "gpu" | "storage";
