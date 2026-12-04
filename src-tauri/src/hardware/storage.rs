@@ -13,6 +13,15 @@ pub struct DiskInfo {
     pub kind: DiskType,
     pub removable: bool,
     pub mount_points: Vec<String>,
+    pub mapper: Option<MapperInfo>,
+}
+
+// Device-mapper details, so the UI can name e.g. LUKS volumes by their backing partition
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MapperInfo {
+    pub encrypted: bool,
+    pub backing_devices: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -45,6 +54,8 @@ struct MountEntry {
     removable: bool,
 }
 
+const SYSTEM_MOUNT_POINTS: [&str; 2] = ["/boot", "/boot/efi"];
+
 const VIRTUAL_FILE_SYSTEMS: [&str; 8] = [
     "tmpfs", "devtmpfs", "ramfs", "overlay", "squashfs", "proc", "sysfs", "efivarfs",
 ];
@@ -62,11 +73,60 @@ pub fn detect() -> Result<Vec<DiskInfo>, HardwareError> {
         kind: disk.kind().into(),
         removable: disk.is_removable(),
     });
-    Ok(group_by_device(entries))
+    let mut groups = group_by_device(entries);
+    for group in &mut groups {
+        group.mapper = mapper::detect(&group.device);
+    }
+    Ok(groups)
 }
 
-fn is_virtual(entry: &MountEntry) -> bool {
+#[cfg(target_os = "linux")]
+mod mapper {
+    use std::fs;
+    use std::path::Path;
+
+    use super::MapperInfo;
+
+    pub fn detect(device: &str) -> Option<MapperInfo> {
+        if !device.starts_with("/dev/mapper/") && !device.starts_with("/dev/dm-") {
+            return None;
+        }
+        let resolved = fs::canonicalize(device).ok()?;
+        let dm_name = resolved.file_name()?.to_str()?;
+        let block_dir = Path::new("/sys/block").join(dm_name);
+
+        let uuid = fs::read_to_string(block_dir.join("dm/uuid")).unwrap_or_default();
+        let mut backing_devices: Vec<String> = fs::read_dir(block_dir.join("slaves"))
+            .ok()?
+            .filter_map(Result::ok)
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .collect();
+        backing_devices.sort();
+
+        Some(MapperInfo {
+            encrypted: is_crypt_uuid(&uuid),
+            backing_devices,
+        })
+    }
+
+    // dm-crypt targets (LUKS and plain) get a "CRYPT-" uuid prefix
+    pub(super) fn is_crypt_uuid(uuid: &str) -> bool {
+        uuid.trim().starts_with("CRYPT-")
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+mod mapper {
+    use super::MapperInfo;
+
+    pub fn detect(_device: &str) -> Option<MapperInfo> {
+        None
+    }
+}
+
+fn is_hidden(entry: &MountEntry) -> bool {
     entry.total_bytes == 0
+        || SYSTEM_MOUNT_POINTS.contains(&entry.mount_point.as_str())
         || VIRTUAL_FILE_SYSTEMS.contains(&entry.file_system.to_ascii_lowercase().as_str())
         || entry.device.starts_with("/dev/loop")
 }
@@ -83,7 +143,7 @@ fn group_key(entry: &MountEntry) -> &str {
 fn group_by_device(entries: impl IntoIterator<Item = MountEntry>) -> Vec<DiskInfo> {
     let mut groups: Vec<DiskInfo> = Vec::new();
 
-    for entry in entries.into_iter().filter(|e| !is_virtual(e)) {
+    for entry in entries.into_iter().filter(|e| !is_hidden(e)) {
         let key = group_key(&entry);
         let existing = groups
             .iter_mut()
@@ -99,6 +159,7 @@ fn group_by_device(entries: impl IntoIterator<Item = MountEntry>) -> Vec<DiskInf
                 kind: entry.kind,
                 removable: entry.removable,
                 mount_points: vec![entry.mount_point],
+                mapper: None,
             }),
         }
     }
@@ -138,14 +199,12 @@ mod tests {
         let disks = group_by_device([
             entry("/dev/mapper/luks-1", "/home", "btrfs", 100),
             entry("/dev/mapper/luks-1", "/", "btrfs", 100),
-            entry("/dev/sdb2", "/boot", "ext4", 10),
         ]);
 
-        assert_eq!(disks.len(), 2);
+        assert_eq!(disks.len(), 1);
         assert_eq!(disks[0].device, "/dev/mapper/luks-1");
         assert_eq!(disks[0].mount_points, vec!["/", "/home"]);
         assert_eq!(disks[0].total_bytes, 100);
-        assert_eq!(disks[1].mount_points, vec!["/boot"]);
     }
 
     #[test]
@@ -171,5 +230,25 @@ mod tests {
         ]);
 
         assert_eq!(disks.len(), 2);
+    }
+
+    #[test]
+    fn hides_boot_partitions() {
+        let disks = group_by_device([
+            entry("/dev/sdb2", "/boot", "ext4", 10),
+            entry("/dev/sdb1", "/boot/efi", "vfat", 10),
+            entry("/dev/sdb3", "/", "ext4", 100),
+        ]);
+
+        assert_eq!(disks.len(), 1);
+        assert_eq!(disks[0].mount_points, vec!["/"]);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn recognizes_crypt_uuids() {
+        assert!(mapper::is_crypt_uuid("CRYPT-LUKS2-90b9-luks-90b9\n"));
+        assert!(!mapper::is_crypt_uuid("LVM-abc"));
+        assert!(!mapper::is_crypt_uuid(""));
     }
 }
