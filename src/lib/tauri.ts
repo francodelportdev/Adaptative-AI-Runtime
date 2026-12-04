@@ -1,9 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { HardwareInfo } from "../features/hardware/types";
+import type { ModelAnalysis } from "../features/models/types";
 
 // Register each Rust command here as `name: { args; result }`
 export interface Commands {
   get_hardware_info: { args: undefined; result: HardwareInfo };
+  analyze_model: { args: { path: string }; result: ModelAnalysis };
 }
 
 type CommandName = keyof Commands & string;

@@ -17,3 +17,18 @@ export function formatPercent(part: number, total: number, locale: string): stri
   const ratio = total > 0 ? part / total : 0;
   return new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 }).format(ratio);
 }
+
+const PARAMETER_UNITS = [
+  { value: 1e12, suffix: "T" },
+  { value: 1e9, suffix: "B" },
+  { value: 1e6, suffix: "M" },
+  { value: 1e3, suffix: "K" },
+] as const;
+
+// Model sizes use decimal units, e.g. 7_241_732_096 -> "7.2B"
+export function formatParameterCount(count: number, locale: string): string {
+  const unit = PARAMETER_UNITS.find((u) => count >= u.value);
+  if (!unit) return new Intl.NumberFormat(locale).format(count);
+  const value = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(count / unit.value);
+  return `${value}${unit.suffix}`;
+}
