@@ -6,6 +6,7 @@
     "label": "Navegación principal",
     "dashboard": "Panel",
     "models": "Modelos",
+    "chat": "Chat",
     "hardware": "Hardware",
     "settings": "Ajustes"
   },
@@ -20,6 +21,21 @@
     "language": {
       "label": "Idioma",
       "hint": "Elige el idioma de la interfaz."
+    },
+    "llamaServer": {
+      "label": "Ruta de llama-server",
+      "hint": "El servidor de llama.cpp con el que se ejecutan los modelos. Si no hay ruta, se busca en el PATH del sistema.",
+      "checking": "Buscando llama-server…",
+      "found": "llama-server, compilación {{build}}",
+      "foundUnknownBuild": "llama-server (compilación desconocida)",
+      "sources": {
+        "settings": "Configurado en Ajustes",
+        "systemPath": "Encontrado en el PATH del sistema"
+      },
+      "browse": "Elegir archivo…",
+      "useSystemPath": "Usar el PATH del sistema",
+      "recheck": "Comprobar de nuevo",
+      "rejected": "Ese archivo no se guardó."
     }
   },
   "languages": {
@@ -201,5 +217,55 @@
       "task": "La planificación se interrumpió.",
       "unknown": "No se pudo planificar cómo ejecutar este modelo."
     }
+  },
+  "runtime": {
+    "states": {
+      "stopped": "Detenido",
+      "starting": "Iniciando",
+      "loading": "Cargando modelo",
+      "ready": "Listo",
+      "error": "Error"
+    },
+    "logs": {
+      "title_one": "Registros ({{count}} línea)",
+      "title_other": "Registros ({{count}} líneas)",
+      "empty": "Todavía no hay salida."
+    },
+    "run": {
+      "button": "Ejecutar con este plan",
+      "starting": "Iniciando…",
+      "checkingBackend": "Buscando llama-server…",
+      "noBackend": "No se encontró llama-server. Configura su ruta en Ajustes.",
+      "doesNotFit": "Este plan no cabe en memoria. Elige un contexto menor."
+    },
+    "errors": {
+      "backendNotFound": "No se encontró llama-server en Ajustes ni en el PATH del sistema.",
+      "backendInvalid": "El archivo elegido no es un llama-server que funcione.",
+      "planDoesNotFit": "El plan no cabe en memoria.",
+      "plan": "No se pudo planificar el modelo.",
+      "outOfMemory": "llama-server se quedó sin memoria al cargar el modelo. Prueba con menos contexto o menos capas en GPU.",
+      "modelLoadFailed": "llama-server no pudo cargar el archivo del modelo.",
+      "portInUse": "Otro programa ocupó el puerto. Inténtalo de nuevo.",
+      "exitedUnexpectedly": "llama-server se detuvo inesperadamente. Revisa los registros.",
+      "healthTimeout": "llama-server no estuvo listo a tiempo.",
+      "notRunning": "No hay ningún modelo en ejecución.",
+      "http": "La petición a llama-server falló.",
+      "settings": "No se pudieron guardar los ajustes.",
+      "io": "No se pudo iniciar llama-server.",
+      "unknown": "Algo salió mal."
+    }
+  },
+  "chat": {
+    "description": "Habla con el modelo en ejecución. La conversación no se guarda.",
+    "noModel": "Ningún modelo cargado",
+    "modelDetails": "{{contextSize}} ctx · {{gpuLayers}} capas en GPU",
+    "stop": "Detener",
+    "send": "Enviar",
+    "cancel": "Cancelar",
+    "placeholder": "Escribe un mensaje. Enter para enviar, Shift+Enter para nueva línea.",
+    "placeholderNotReady": "Ejecuta un modelo desde la página Modelos para empezar a chatear.",
+    "empty": "Todavía no hay mensajes.",
+    "cancelled": "Generación cancelada.",
+    "timings": "Prompt {{prompt}} tok/s · Generación {{generation}} tok/s · {{tokens}} tokens"
   }
 }

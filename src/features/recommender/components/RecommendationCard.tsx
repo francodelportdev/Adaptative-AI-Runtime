@@ -5,6 +5,7 @@ import { Card } from "../../../components/Card";
 import { InfoList } from "../../../components/InfoList";
 import { formatBytes } from "../../../lib/format";
 import type { PlanStatus, Reason } from "../types";
+import { RunPlanButton } from "../../runtime/components/RunPlanButton";
 import { useRecommendation } from "../useRecommendation";
 import { ContextSlider } from "./ContextSlider";
 import { MemoryBar } from "./MemoryBar";
@@ -16,7 +17,12 @@ const STATUS_STYLES: Record<PlanStatus, string> = {
   doesNotFit: "border-red-900 bg-red-950/50 text-red-300",
 };
 
-export function RecommendationCard({ modelPath }: { modelPath: string }) {
+interface RecommendationCardProps {
+  modelPath: string;
+  onRunStarted: () => void;
+}
+
+export function RecommendationCard({ modelPath, onRunStarted }: RecommendationCardProps) {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage ?? i18n.language;
   const { recommended, plan, loading, error, evaluate } = useRecommendation(modelPath);
@@ -141,6 +147,14 @@ export function RecommendationCard({ modelPath }: { modelPath: string }) {
             {t(`recommendation.errors.${error.kind}`)}
           </p>
         )}
+
+        <RunPlanButton
+          modelPath={modelPath}
+          contextSize={selected}
+          planReady={!loading && plan.contextSize === selected}
+          doesNotFit={plan.status === "doesNotFit"}
+          onStarted={onRunStarted}
+        />
 
         <div>
           <h3 className="mb-2 text-sm text-neutral-500">{t("recommendation.why")}</h3>

@@ -15,7 +15,7 @@ use crate::hardware::HardwareInfo;
 use crate::model::{self, ModelError};
 
 pub use budget::MemoryBudget;
-pub use plan::{Plan, plan_for_context, recommend};
+pub use plan::{Plan, PlanStatus, plan_for_context, recommend};
 pub use profile::ModelProfile;
 
 #[derive(Debug, thiserror::Error)]
@@ -92,7 +92,7 @@ impl ProfileCache {
     }
 }
 
-fn build_plan(
+pub fn build_plan(
     cache: &ProfileCache,
     path: &Path,
     context: Option<u64>,
