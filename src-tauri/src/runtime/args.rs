@@ -31,6 +31,9 @@ pub fn build_args(model: &Path, config: &LaunchConfig, port: u16) -> Vec<OsStrin
         config.context_size.to_string().into(),
         "-ngl".into(),
         config.gpu_layers.to_string().into(),
+        // Single-user app: one slot gets the whole context
+        "-np".into(),
+        "1".into(),
     ];
     if let Some(threads) = config.threads {
         args.extend(["-t".into(), threads.to_string().into()]);
@@ -71,6 +74,8 @@ mod tests {
                 "8192",
                 "-ngl",
                 "28",
+                "-np",
+                "1",
                 "-t",
                 "6",
                 "--host",
